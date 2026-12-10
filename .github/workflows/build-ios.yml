@@ -1,0 +1,56 @@
+name: Build 气泡水Pro iOS IPA (1.071)
+
+# 云端 Mac 编译未签名 IPA —— GitHub Actions 提供 macOS runner（含 Xcode）
+# 触发方式：手动后台触发，或推送到 build-ios 分支
+on:
+  workflow_dispatch:
+  push:
+    branches: [ build-ios ]
+
+jobs:
+  build:
+    runs-on: macos-14          # macOS + Xcode，云端 Mac，满足 iOS 编译
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Flutter（稳定版，匹配 Dart 3.13.5）
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: 校验 Flutter 版本
+        run: flutter --version
+
+      - name: 安装依赖
+        run: flutter pub get
+
+      - name: 安装 CocoaPods
+        run: pod install --repo-update
+        working-directory: ios
+
+      - name: 编译未签名 IPA（锁定版本 1.071 / build 1127）
+        run: |
+          flutter build ipa --no-codesign --release \
+            --build-name=1.071 \
+            --build-number=1127
+
+      - name: 校验产物版本
+        run: |
+          IPA=$(find build/ios/ipa -name '*.ipa' | head -1)
+          echo "IPA: $IPA"
+          TMP=$(mktemp -d)
+          unzip -q "$IPA" -d "$TMP"
+          PLIST=$(find "$TMP/Payload" -name Info.plist -path '*.app/*' | head -1)
+          echo "短版本: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$PLIST")"
+          echo "构建号: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$PLIST")"
+          echo "BundleID: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$PLIST")"
+          ls -lh "$IPA"
+
+      - name: 上传 IPA 产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: bubblepro-1.071-ipa
+          path: build/ios/ipa/*.ipa
+          retention-days: 30

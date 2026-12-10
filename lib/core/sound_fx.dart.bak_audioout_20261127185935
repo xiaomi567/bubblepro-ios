@@ -1,0 +1,195 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// 品牌调音：一套 5 段增益曲线 + 响度补偿，近似各家「house sound」。
+///
+/// 曲线按低频 → 高频排列，取值 -1~1：正值抬升、负值衰减；
+/// 实际 dB 由设备均衡器频段范围换算，并按频段中心频率插值，
+/// 因此不同机型的听感量级一致。
+///
+/// 响度走 Android 原生 LoudnessEnhancer（本质是动态响度压缩）：
+/// 它按节目响度动态抬升整体电平，而不是简单拉音量，所以手机音量条
+/// 只开两格就能得到饱满的听感；增益限制在安全范围内，避免数字削波。
+class SfxTuning {
+  const SfxTuning({
+    required this.name,
+    required this.brand,
+    required this.description,
+    required this.gains,
+    this.loudness = 0,
+  });
+
+  final String name;
+
+  /// 卡片角标里的英文品牌
+  final String brand;
+  final String description;
+
+  /// 低频 → 高频，5 段
+  final List<double> gains;
+
+  /// 响度补偿 dB（LoudnessEnhancer），0 为不处理
+  final double loudness;
+}
+
+/// HxAudio Pro 内置调音方案（与栖音「调音Pro」手机版一致）。
+const List<SfxTuning> kSfxTunings = [
+  SfxTuning(
+    name: '原声直出',
+    brand: 'FLAT',
+    description: '不叠加任何曲线与响度补偿，保留录音原貌',
+    gains: [0, 0, 0, 0, 0],
+  ),
+  SfxTuning(
+    name: '苹果调音',
+    brand: 'APPLE',
+    description: '中性耐听，低频干净有弹性不轰头，人声结像清晰，高频通透不刺',
+    gains: [0.10, -0.06, 0.02, 0.10, 0.04],
+    loudness: 2.5,
+  ),
+  SfxTuning(
+    name: 'Bose 调音',
+    brand: 'BOSE',
+    description: '低频氛围厚实但不轰头，中频略靠后，高频收敛不刺激',
+    gains: [0.34, 0.10, -0.05, 0.02, -0.08],
+    loudness: 3.0,
+  ),
+  SfxTuning(
+    name: 'JBL 调音',
+    brand: 'JBL',
+    description: '典型 V 型：鼓点冲击足、人声靠前，高频明亮但不刺，适合流行与电音',
+    gains: [0.34, 0.06, -0.10, 0.14, 0.12],
+    loudness: 3.0,
+  ),
+  SfxTuning(
+    name: 'DY 调音',
+    brand: 'DOUYIN',
+    description: '抖音同款味精味：低频厚实、人声前凸、高频提亮，小喇叭也饱满抓耳',
+    gains: [0.30, 0.04, 0.10, 0.16, 0.10],
+    loudness: 3.0,
+  ),
+  SfxTuning(
+    name: 'Harman 调音',
+    brand: 'HARMAN',
+    description: '哈曼目标曲线思路：低频下潜 + 中高频适度提亮，最讨好耳朵',
+    gains: [0.26, 0.02, 0.04, 0.12, 0.06],
+    loudness: 2.8,
+  ),
+];
+
+/// 曲线采样点的标称中心频率（Hz），与原生 HxEqProcessor 一一对应。
+const List<double> kSfxAnchors = [60, 230, 910, 3600, 14000];
+
+/// 音效生效层：HxCore 软件音频引擎。
+///
+/// 早期实现把曲线写进系统 Equalizer / LoudnessEnhancer，但 vivo / iQOO
+/// （OriginOS、Funtouch）以及部分华为机型对第三方 App 关闭了 audiofx，
+/// `new Equalizer()` 直接抛 `Cannot initialize effect engine, Error -3`，
+/// 于是这些机器上点了调音「一点变化都没有」。
+///
+/// 现在改成纯软件 DSP：原生侧把 [HxEqProcessor] 插进 ExoPlayer 的
+/// AudioSink，在解码后的 PCM 上做 5 段参数均衡 + 前级增益 + 软限幅。
+/// 不依赖系统效果器，所有机型都能生效，也不存在「引擎未开放」。
+class SoundFx extends ChangeNotifier {
+  SoundFx._();
+  static final SoundFx instance = SoundFx._();
+
+  static const String _kIndex = 'sfx.index';
+  static const String _kStrength = 'sfx.strength';
+  static const MethodChannel _ch = MethodChannel('bubble/sfx');
+
+  /// 曲线最大抬升/衰减：±12dB（与面板上的强度滑块对应）。
+  static const double curveRangeDb = 12;
+
+  int _index = 0;
+  double _strength = 1.0;
+
+  /// 参数已经下发到原生 DSP
+  bool _engineAttached = false;
+
+  int get index => _index;
+  double get strength => _strength;
+  SfxTuning get current => kSfxTunings[_index.clamp(0, kSfxTunings.length - 1)];
+  bool get enabled => _index > 0;
+
+  /// 软件引擎不存在「本机不支持」，恒为 false（保留给旧 UI 判断）。
+  bool get engineBlocked => false;
+
+  /// 曲线是否已经真正下发到音频管线
+  bool get engineActive => _engineAttached;
+
+  /// 兼容旧启动流程：软件 DSP 无需探测，直接标记可用。
+  Future<void> probe() async {}
+
+  Future<void> restore() async {
+    try {
+      final sp = await SharedPreferences.getInstance();
+      _index = (sp.getInt(_kIndex) ?? 0).clamp(0, kSfxTunings.length - 1);
+      _strength = (sp.getDouble(_kStrength) ?? 1.0).clamp(0.3, 1.0);
+      notifyListeners();
+      await apply();
+    } catch (_) {}
+  }
+
+  Future<void> select(int index, {double? strength}) async {
+    _index = index.clamp(0, kSfxTunings.length - 1);
+    if (strength != null) _strength = strength.clamp(0.3, 1.0);
+    notifyListeners();
+    await apply();
+    try {
+      final sp = await SharedPreferences.getInstance();
+      await sp.setInt(_kIndex, _index);
+      await sp.setDouble(_kStrength, _strength);
+    } catch (_) {}
+  }
+
+  Future<void> setStrength(double v) async {
+    _strength = v.clamp(0.3, 1.0);
+    notifyListeners();
+    await apply();
+    try {
+      final sp = await SharedPreferences.getInstance();
+      await sp.setDouble(_kStrength, _strength);
+    } catch (_) {}
+  }
+
+  /// 把当前品牌曲线 + 响度下发到原生 DSP。
+  ///
+  /// 与播放器会话无关，随时可调；切歌、切音质都不会中断。
+  Future<bool> apply() async {
+    if (!Platform.isAndroid) return false;
+    final t = current;
+    final gains = <double>[];
+    for (var i = 0; i < kSfxAnchors.length; i++) {
+      final hz = kSfxAnchors[i];
+      var db = t.gains[i] * _strength * curveRangeDb;
+      // 安全上限：低频 +9dB、中频 +6.5dB、高频 +5dB，衰减 -6dB；
+      // 原生侧还有一级软限幅，双重保险避免数字削波。
+      if (hz <= 300) {
+        db = db.clamp(-6.0, 9.0);
+      } else if (hz >= 4000) {
+        db = db.clamp(-6.0, 5.0);
+      } else {
+        db = db.clamp(-6.0, 6.5);
+      }
+      if (db > 0 && t.loudness > 0) db *= 0.88;
+      gains.add(db);
+    }
+    final pre = (t.loudness * _strength).clamp(0.0, 9.0);
+    try {
+      await _ch.invokeMethod<void>('setCurve', {
+        'gains': gains,
+        'preGain': pre,
+      });
+      _engineAttached = true;
+      return true;
+    } catch (_) {
+      _engineAttached = false;
+      return false;
+    }
+  }
+}

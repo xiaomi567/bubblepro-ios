@@ -1,0 +1,40 @@
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// GD 音乐台 AppleMusic「调用次数」统计。
+///
+/// 统计口径：音源页里的 AppleMusic 就是 **GD 音乐台 AppleMusic**（与 CIT 无关）。
+/// 每当播放一首 AppleMusic 歌曲、向 GD 音乐台请求一次取流（playInfo）就 +1，
+/// 无论最终命中缓存还是跨源、成功还是失败——「调用次数」反映音源被使用了多少次，
+/// 成功失败都如实计入。检测按钮的主动探测不计入。
+///
+/// 数据落在本机 SharedPreferences，跨启动持续累计；用 ValueNotifier 驱动
+/// 音源页 AppleMusic 卡片实时刷新显示。
+class AppleCallCounter {
+  AppleCallCounter._();
+  static final AppleCallCounter instance = AppleCallCounter._();
+
+  static const _key = 'bubble_gd_apple_call_count_v1';
+
+  final ValueNotifier<int> count = ValueNotifier<int>(0);
+  bool _loaded = false;
+
+  Future<void> ensureLoaded() async {
+    if (_loaded) return;
+    _loaded = true;
+    try {
+      final sp = await SharedPreferences.getInstance();
+      count.value = sp.getInt(_key) ?? 0;
+    } catch (_) {}
+  }
+
+  /// 真实向 GD 音乐台发起一次 AppleMusic 取流（playInfo）时调用，计数 +1 并落盘。
+  Future<void> hit() async {
+    await ensureLoaded();
+    count.value = count.value + 1;
+    try {
+      final sp = await SharedPreferences.getInstance();
+      await sp.setInt(_key, count.value);
+    } catch (_) {}
+  }
+}
