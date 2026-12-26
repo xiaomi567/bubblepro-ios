@@ -1,0 +1,182 @@
+name: Build & Upload 气泡水 TestFlight (1.076)
+
+# 云端 Mac 构建 → App Store 正式签名 → 上传 TestFlight
+# 前置：在 GitHub 仓库 Settings → Secrets and variables → Actions 中配置下列 Secrets
+#   ASC_API_KEY_P8            App Store Connect 团队密钥 .p8 全文（AuthKey_XXXX.p8）
+#   ASC_KEY_ID                API 密钥 ID
+#   ASC_ISSUER_ID             Issuer ID
+#   IOS_DIST_P12_BASE64       iPhone Distribution 证书 .p12 的 base64（单行）
+#   IOS_DIST_P12_PASSWORD     .p12 导入密码
+#   IOS_APPSTORE_PROV_BASE64  App Store 分发描述文件 .mobileprovision 的 base64（单行）
+#   IOS_TEAM_ID               （可选）Apple Developer Team ID，缺省从描述文件自动读取
+on:
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: 'CFBundleVersion（同一版本号下必须比上一次上传更大）'
+        required: true
+        default: '1132'
+      upload_to_testflight:
+        description: '上传完成后是否自动提交到 TestFlight'
+        type: boolean
+        required: true
+        default: true
+
+jobs:
+  testflight:
+    runs-on: macos-latest
+    steps:
+      - name: 检查签名 Secrets 是否齐全
+        env:
+          P8: ${{ secrets.ASC_API_KEY_P8 }}
+          KID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          P12: ${{ secrets.IOS_DIST_P12_BASE64 }}
+          P12PWD: ${{ secrets.IOS_DIST_P12_PASSWORD }}
+          PROV: ${{ secrets.IOS_APPSTORE_PROV_BASE64 }}
+        run: |
+          miss=0
+          for pair in "ASC_API_KEY_P8:$P8" "ASC_KEY_ID:$KID" "ASC_ISSUER_ID:$ISSUER" \
+                      "IOS_DIST_P12_BASE64:$P12" "IOS_DIST_P12_PASSWORD:$P12PWD" \
+                      "IOS_APPSTORE_PROV_BASE64:$PROV"; do
+            name="${pair%%:*}"; val="${pair#*:}"
+            if [ -z "$val" ]; then echo "缺少 Secret: $name"; miss=1; fi
+          done
+          if [ "$miss" -ne 0 ]; then
+            echo "::error::请先在 GitHub 仓库 Actions Secrets 中配置 Apple 签名与 App Store Connect 凭据"
+            exit 1
+          fi
+          echo "签名凭据齐全"
+
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: 移除安卓专属依赖覆盖（iOS 构建专用）
+        run: python3 scripts/prep_ios_pubspec.py
+
+      - name: 安装依赖
+        run: |
+          rm -f pubspec.lock
+          flutter pub get
+
+      - name: 规范化 Podfile
+        run: python3 scripts/fix_podfile.py
+
+      - name: 安装 CocoaPods（仅当存在 Podfile）
+        run: |
+          if [ -f ios/Podfile ]; then
+            cd ios && pod install --repo-update || pod install
+          fi
+
+      - name: 导入 Distribution 证书与 App Store 描述文件
+        env:
+          P12: ${{ secrets.IOS_DIST_P12_BASE64 }}
+          P12PWD: ${{ secrets.IOS_DIST_P12_PASSWORD }}
+          PROV: ${{ secrets.IOS_APPSTORE_PROV_BASE64 }}
+          TEAM: ${{ secrets.IOS_TEAM_ID }}
+        run: |
+          set -e
+          KC_PASS="bubble-tf-$$"
+          security create-keychain -p "$KC_PASS" build.keychain
+          security default-keychain -s build.keychain
+          security unlock-keychain -p "$KC_PASS" build.keychain
+          echo "$P12" | base64 -d > /tmp/dist.p12
+          security import /tmp/dist.p12 -k build.keychain -P "$P12PWD" -A -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KC_PASS" build.keychain
+          security find-identity -v -p codesigning
+
+          echo "$PROV" | base64 -d > /tmp/appstore.mobileprovision
+          mkdir -p ~/Library/MobileDevice/Provisioning Profiles
+          cp /tmp/appstore.mobileprovision ~/Library/MobileDevice/Provisioning\ Profiles/
+          security cms -D -i /tmp/appstore.mobileprovision > /tmp/prov.plist
+          PROV_UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' /tmp/prov.plist)
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' /tmp/prov.plist | sed 's/^[A-Z0-9]*\.//')
+          TEAM_ID="${TEAM:-$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' /tmp/prov.plist)}"
+          echo "PROV_UUID=$PROV_UUID"
+          echo "BUNDLE_ID=$BUNDLE_ID"
+          echo "TEAM_ID=$TEAM_ID"
+          echo "PROV_UUID=$PROV_UUID" >> "$GITHUB_ENV"
+          echo "BUNDLE_ID=$BUNDLE_ID" >> "$GITHUB_ENV"
+          echo "TEAM_ID=$TEAM_ID" >> "$GITHUB_ENV"
+
+          python3 - "$TEAM_ID" "$BUNDLE_ID" "$PROV_UUID" <<'PY'
+          import sys, plistlib
+          team, bundle, uuid = sys.argv[1], sys.argv[2], sys.argv[3]
+          p = 'ios/Runner.xcodeproj/project.pbxproj'
+          s = open(p, encoding='utf-8').read()
+          import re
+          s = re.sub(r'DEVELOPMENT_TEAM = "[^"]*";', f'DEVELOPMENT_TEAM = "{team}";', s)
+          if 'DEVELOPMENT_TEAM' not in s:
+              s = re.sub(r'(IPHONEOS_DEPLOYMENT_TARGET = 15\.0;)', r'\1\n                DEVELOPMENT_TEAM = "' + team + '";', s)
+          open(p, 'w', encoding='utf-8').write(s)
+          opts = {
+              'method': 'app-store',
+              'signingStyle': 'manual',
+              'teamID': team,
+              'provisioningProfiles': {bundle: uuid},
+              'destination': 'export',
+              'uploadSymbols': True,
+              'compileBitcode': False,
+          }
+          with open('ios/ExportOptionsTF.plist', 'wb') as f:
+              plistlib.dump(opts, f)
+          print('已写入真实 TEAM_ID 与 ExportOptionsTF.plist')
+          PY
+
+      - name: 编译并导出 App Store 签名 IPA
+        env:
+          BN: ${{ inputs.build_number }}
+        run: |
+          set -e
+          flutter build ipa --release \
+            --build-name=1.076 \
+            --build-number="$BN" \
+            --export-options-plist=ios/ExportOptionsTF.plist
+          IPA=$(find build/ios/ipa -maxdepth 1 -name '*.ipa' | head -1)
+          echo "IPA=$IPA"
+          test -n "$IPA"
+          cp "$IPA" "BubbleWater-v1.076-tf-b${BN}.ipa"
+          TMP=$(mktemp -d)
+          unzip -q "BubbleWater-v1.076-tf-b${BN}.ipa" -d "$TMP"
+          PLIST=$(find "$TMP/Payload" -name Info.plist -path '*.app/*' | head -1)
+          echo "短版本: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$PLIST")"
+          echo "构建号: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$PLIST")"
+          echo "BundleID: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$PLIST")"
+          codesign -dv --verbose=2 "$TMP/Payload/"*.app 2>&1 | grep -E 'TeamIdentifier|Signature|Authority' | head -6
+
+      - name: 上传 TestFlight（Transporter / ASC API Key）
+        if: ${{ inputs.upload_to_testflight }}
+        env:
+          P8: ${{ secrets.ASC_API_KEY_P8 }}
+          KID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          BN: ${{ inputs.build_number }}
+        run: |
+          set -e
+          mkdir -p private_keys
+          printf '%s\n' "$P8" > "private_keys/Auth_Key_${KID}.p8"
+          chmod 600 "private_keys/Auth_Key_${KID}.p8"
+          IPA="BubbleWater-v1.076-tf-b${BN}.ipa"
+          TRANSPORTER=$(command -v iTMSTransporter || \
+            find /Applications/Transporter.app -name iTMSTransporter -type f 2>/dev/null | head -1 || true)
+          if [ -n "$TRANSPORTER" ]; then
+            echo "使用 Transporter: $TRANSPORTER"
+            "$TRANSPORTER" -m upload -assetFile "$IPA" -apiKey "$KID" -apiIssuer "$ISSUER"
+          else
+            echo "使用 xcrun altool 上传"
+            xcrun altool --upload-app -f "$IPA" -t ios --apiKey "$KID" --apiIssuer "$ISSUER"
+          fi
+          echo "上传完成，等待 Apple 处理（通常 5~30 分钟）后即可在 TestFlight 看到构建"
+
+      - name: 上传签名 IPA 作为备份产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: bubble-1.076-testflight-signed-ipa
+          path: BubbleWater-v1.076-tf-b*.ipa
+          retention-days: 30
