@@ -26,6 +26,21 @@ jobs:
       - name: 安装依赖
         run: flutter pub get
 
+      - name: 规范化 Podfile（移除不存在的 RunnerTests target）
+        run: |
+          if [ -f ios/Podfile ]; then
+            python3 - <<'PY'
+import re
+p = 'ios/Podfile'
+s = open(p, encoding='utf-8').read()
+s = re.sub(r"\n[ \t]*target 'RunnerTests' do.*?\n[ \t]*end[ \t]*\n", "\n", s, flags=re.S)
+if 'platform :ios' not in s:
+    s = s.replace("target 'Runner' do", "platform :ios, '13.0'\ntarget 'Runner' do", 1)
+open(p, 'w', encoding='utf-8').write(s)
+print('Podfile 已规范化')
+PY
+          fi
+
       - name: 安装 CocoaPods（仅当存在 Podfile）
         run: |
           if [ -f ios/Podfile ]; then
