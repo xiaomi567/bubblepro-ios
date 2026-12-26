@@ -37,11 +37,21 @@ jobs:
             echo "无 Podfile，跳过 pod install"
           fi
 
-      - name: 编译未签名 IPA（锁定版本 1.076 / build 1132，原包 BundleID com.bubble.water.pro）
+      - name: 编译未签名 iOS App（锁定版本 1.076 / build 1132，原包 BundleID com.bubble.water.pro）
         run: |
-          flutter build ipa --no-codesign --release \
+          flutter build ios --no-codesign --release \
             --build-name=1.076 \
             --build-number=1132
+
+      - name: 封装未签名 IPA（无需 Development Team，供 Sideloadly/AltStore 自签）
+        run: |
+          APP=$(find build/ios/iphoneos -maxdepth 1 -name '*.app' | head -1)
+          echo "APP=$APP"
+          mkdir -p build/ios/ipa/Payload
+          rm -rf build/ios/ipa/Payload/*
+          cp -R "$APP" build/ios/ipa/Payload/
+          (cd build/ios/ipa && zip -qry BubbleWater-v1.076-orig-b1132.ipa Payload)
+          ls -lh build/ios/ipa/*.ipa
 
       - name: 校验产物版本
         run: |
