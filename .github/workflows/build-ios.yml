@@ -45,7 +45,16 @@ jobs:
 
       - name: 封装未签名 IPA（无需 Development Team，供 Sideloadly/AltStore 自签）
         run: |
-          APP=$(find build/ios/iphoneos build/ios/archive -name 'Runner.app' -type d 2>/dev/null | head -1)
+          APP=$(find build/ios/iphoneos build/ios/archive ios/build/Build/Products -name 'Runner.app' -type d 2>/dev/null | head -1)
+          if [ -z "$APP" ]; then
+            echo "Flutter 未保留 .app，使用 xcodebuild 无签名直编"
+            (cd ios && xcodebuild -workspace Runner.xcworkspace -scheme Runner -configuration Release \
+              -sdk iphoneos -destination 'generic/platform=iOS' \
+              -derivedDataPath "$PWD/build" \
+              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY="" PROVISIONING_PROFILE_SPECIFIED="" build)
+            APP=$(find ios/build/Build/Products -name 'Runner.app' -type d 2>/dev/null | head -1)
+          fi
           echo "APP=$APP"
           test -n "$APP"
           mkdir -p build/ios/ipa/Payload
