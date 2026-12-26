@@ -41,12 +41,13 @@ jobs:
         run: |
           flutter build ios --no-codesign --release \
             --build-name=1.076 \
-            --build-number=1132
+            --build-number=1132 || echo "Flutter 收尾检查 Development Team 报错，继续检查已编译 .app 产物"
 
       - name: 封装未签名 IPA（无需 Development Team，供 Sideloadly/AltStore 自签）
         run: |
-          APP=$(find build/ios/iphoneos -maxdepth 1 -name '*.app' | head -1)
+          APP=$(find build/ios/iphoneos build/ios/archive -name 'Runner.app' -type d 2>/dev/null | head -1)
           echo "APP=$APP"
+          test -n "$APP"
           mkdir -p build/ios/ipa/Payload
           rm -rf build/ios/ipa/Payload/*
           cp -R "$APP" build/ios/ipa/Payload/
