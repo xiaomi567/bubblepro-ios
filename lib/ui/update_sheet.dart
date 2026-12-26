@@ -5,7 +5,7 @@ import '../core/updater.dart';
 
 const _ink = Color(0xFF16161C);
 const _sub = Color(0xFF8A8A96);
-const _green = Color(0xFF12A86E);
+const _green = Color(0xFF5B5FA6);
 
 /// 更新提示弹窗。
 /// - 普通更新：可「稍后」「本次跳过」
@@ -87,7 +87,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          force ? '当前版本已停用' : '发现新版本',
+                          force ? '此版本已废弃' : '发现新版本',
                           style: const TextStyle(
                             color: _ink,
                             fontSize: 18,
@@ -117,7 +117,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
                 child: Text(
                   info.notes.isEmpty
                       ? (force
-                          ? '该版本已被停用，请安装最新版本后继续使用。'
+                          ? '此版本已废弃，请安装最新版本后继续使用。'
                           : '修复已知问题，优化播放体验。')
                       : info.notes,
                   style: const TextStyle(
@@ -235,7 +235,7 @@ class DeprecatedScreen extends StatelessWidget {
               ),
               const SizedBox(height: 22),
               const Text(
-                '此版本已停用',
+                '此版本已废弃',
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 22,
@@ -245,7 +245,7 @@ class DeprecatedScreen extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               Text(
-                '当前版本 v${Api.versionName} 已停止服务，'
+                '当前版本 v${Api.versionName} 已废弃，'
                 '请安装最新版本${info.latestName.isEmpty ? '' : ' v${info.latestName}'}继续使用。',
                 textAlign: TextAlign.center,
                 style: const TextStyle(

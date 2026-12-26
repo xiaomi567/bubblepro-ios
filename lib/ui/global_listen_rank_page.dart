@@ -105,7 +105,7 @@ class _GlobalListenRankPageState extends State<GlobalListenRankPage> {
       body: Stack(
         children: [
           // 当前播放封面模糊图背景（无封面时露出底层渐变兜底）
-          const Positioned.fill(child: CsBackdrop(tint: Color(0xFF16A97A))),
+          const Positioned.fill(child: CsBackdrop(tint: Color(0xFF5B5FA6))),
           Positioned.fill(
             child: DecoratedBox(
               decoration: const BoxDecoration(

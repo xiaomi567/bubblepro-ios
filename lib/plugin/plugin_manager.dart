@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/api.dart';
+import '../core/builtin_source.dart';
 import '../core/secrets.dart';
 import '../core/script_text.dart';
 import 'apple_source.dart';
@@ -33,6 +34,8 @@ class PluginManager {
 
   final List<MusicPlugin> _plugins = [];
   bool _loaded = false;
+  /// 1.075：默认关闭「汽水·万象」内置音源，改由内置 CIT 插件（带 key）取流。
+  // 2026-12-21：用户要求恢复原先取流方式，汽水·万象默认开启。
   bool _wxEnabled = true;
 
   /// 状态变化（开关 / 增删插件）回调，交给外层重建门禁。
@@ -136,6 +139,7 @@ class PluginManager {
     if (_loaded) return;
     try {
       final sp = await SharedPreferences.getInstance();
+      // 2026-12-21：恢复默认开启汽水·万象（取消内置 key 后走服务端取流）。
       _wxEnabled = sp.getBool(_wxKey) ?? true;
       final raw = sp.getString(_key);
       if (raw != null && raw.isNotEmpty) {
@@ -173,7 +177,43 @@ class PluginManager {
       backfilled = true;
     }
     if (backfilled) await _persist();
+    // 1.075：内置 CIT 音源插件（含 key），安装即用、免导入。
+    // 首次启动 / 用户删掉后自动补回；已存在则不重复添加。
+    await _seedBuiltinCit();
     _loaded = true;
+  }
+
+  /// 内嵌 CIT 插件的固定 id（保证幂等，用户删掉后仍能恢复）。
+  static const _builtinCitId = 'lx_builtin_cit_cn';
+
+  /// 把内置 CIT 脚本登记为启用插件（origin='builtin'，不走云下发清理）。
+  Future<void> _seedBuiltinCit() async {
+    if (_plugins.any((p) => p.id == _builtinCitId)) return;
+    final script = BuiltinSource.citScript;
+    final parsed = parsePlugin(script, hint: BuiltinSource.citSourceUrl);
+    if (parsed == null) return;
+    final p = MusicPlugin(
+      id: _builtinCitId,
+      name: parsed.name,
+      version: parsed.version,
+      author: parsed.author,
+      type: parsed.type,
+      origin: 'builtin',
+      location: BuiltinSource.citSourceUrl,
+      script: script,
+      sources: parsed.sources,
+      addedAt: DateTime.now().millisecondsSinceEpoch,
+      enabled: true,
+    );
+    _plugins.insert(0, p);
+    await _persist();
+    // 后台登记 + 预热，用户点播放即可用（不阻塞首屏）。
+    unawaited(() async {
+      try {
+        await ensurePids();
+      } catch (_) {}
+    }());
+    unawaited(warmUp());
   }
 
   /// 已登记好、可以立刻用于取流的插件 pid（同步、零等待）。

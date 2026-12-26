@@ -117,7 +117,7 @@ class License {
       if (r.statusCode == 426) {
         if ('${j['code']}' == 'APP_DEPRECATED') {
           blocked = true;
-          lastError = '${j['error'] ?? '当前版本已停用，请更新到最新版'}';
+          lastError = '${j['error'] ?? '此版本已废弃，请更新到最新版'}';
           return j.cast<String, dynamic>();
         }
       }

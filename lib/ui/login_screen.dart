@@ -24,6 +24,8 @@ class _LoginScreenState extends State<LoginScreen> {
   String _status = '正在获取二维码…';
   Timer? _timer;
   DateTime? _startedAt;
+  bool _finishing = false;
+  int _errStreak = 0;
 
   @override
   void initState() {
@@ -41,6 +43,8 @@ class _LoginScreenState extends State<LoginScreen> {
   /// 时自动用新 key 重拉，不让用户卡在「二维码获取失败」。最多重试 3 次。
   Future<void> _start({int attempt = 0}) async {
     _timer?.cancel();
+    _finishing = false;
+    _errStreak = 0;
     setState(() {
       _loading = true;
       _status = attempt == 0 ? '正在获取二维码…' : '二维码获取失败，正在重试…';
@@ -71,37 +75,60 @@ class _LoginScreenState extends State<LoginScreen> {
     if (s.key != null && bytes != null) _poll();
   }
 
+  /// 扫码完成立即识别：每轮都先读服务端真实账号态（不看本地缓存），
+  /// 抖音扫码确认后 3002 已写入会话，即使二维码因网关自愈重启失效，
+  /// 也能当场识别登录，不用退出再进页面才识别。
+  void _finish(Timer t, QsAccount acc) {
+    if (_finishing) return;
+    _finishing = true;
+    t.cancel();
+    _timer?.cancel();
+    setState(() => _status = '登录成功，正在同步账号…');
+    widget.onLoggedIn(acc);
+  }
+
   void _poll() {
     _timer?.cancel();
-    _timer = Timer.periodic(const Duration(seconds: 2), (t) async {
+    _timer = Timer.periodic(const Duration(seconds: 1), (t) async {
       final key = _key;
-      if (key == null) return;
+      if (key == null || _finishing) return;
       if (_startedAt != null &&
           DateTime.now().difference(_startedAt!) > const Duration(minutes: 3)) {
         t.cancel();
         if (mounted) setState(() => _status = '二维码已过期，请刷新');
         return;
       }
-      final st = await Api.qrCheck(key);
+      // 真实登录态优先：扫码确认后立刻识别，不依赖当前 key 的轮询结果。
+      final live = await Api.accountLive();
       if (!mounted) return;
+      if (live.loggedIn) {
+        final acc = await Api.account();
+        if (!mounted) return;
+        _finish(t, acc.loggedIn ? acc : live);
+        return;
+      }
+      final st = await Api.qrCheck(key);
+      if (!mounted || _finishing) return;
       switch (st) {
         case 'confirmed':
-          t.cancel();
-          setState(() => _status = '登录成功，正在同步账号…');
           final acc = await Api.account();
           if (!mounted) return;
-          widget.onLoggedIn(acc);
+          _finish(t, acc.loggedIn ? acc : live);
           break;
         case 'scanned':
+          _errStreak = 0;
           setState(() => _status = '已扫码，请在手机上确认登录');
           break;
         case 'expired':
-          t.cancel();
-          setState(() => _status = '二维码已过期，请刷新');
+          // 网关自愈重启会清空进程内待扫码队列：自动换新码，不必手动刷新。
+          _start();
           break;
         case 'error':
+          _errStreak++;
+          if (_errStreak >= 6) _start();
           break;
         default:
+          _errStreak = 0;
           break;
       }
     });
@@ -136,7 +163,7 @@ class _LoginScreenState extends State<LoginScreen> {
               const Text('登录汽水音乐账号',
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
               const SizedBox(height: 8),
-              const Text('用手机汽水音乐 App 扫码，登录后按账号推送 30 首推荐',
+              const Text('用手机抖音 App 扫码',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 12.5, color: Bubble.textDim, height: 1.6)),
               const SizedBox(height: 30),
@@ -159,7 +186,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: _loading
                       ? const Center(
                           child: CircularProgressIndicator(
-                              color: Color(0xFF12A86E), strokeWidth: 2.5))
+                              color: Color(0xFF5B5FA6), strokeWidth: 2.5))
                       : _qr == null
                           ? const Center(
                               child: Icon(Icons.qr_code_2_rounded,
@@ -204,7 +231,7 @@ class _LoginScreenState extends State<LoginScreen> {
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 40),
                 child: Text(
-                  '登录仅用于同步你的汽水账号推荐与歌单，不会上传任何个人数据到第三方。',
+                  '用抖音扫码仅用于同步你的汽水账号推荐与歌单，不会上传任何个人数据到第三方。',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 11, color: Color(0x55FFFFFF), height: 1.7),
                 ),

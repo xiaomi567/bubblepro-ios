@@ -10,6 +10,7 @@ import '../core/models.dart';
 import '../core/bottom_bar_style.dart';
 import '../core/playlist_store.dart';
 import '../core/sound_fx.dart';
+import '../core/lite_flags.dart';
 import '../player/music_player.dart';
 import 'adaptive.dart';
 import 'cover_color.dart';
@@ -380,6 +381,7 @@ class _FreePlayerState extends State<FreePlayer> {
                                 onTap: widget.onQuality,
                               ),
                               const SizedBox(width: 5),
+                              if (Lite.soundEffectSheet)
                               ListenableBuilder(
                                 listenable: SoundFx.instance,
                                 builder: (context, _) {
@@ -800,7 +802,7 @@ class _Info extends StatelessWidget {
     required this.onShare,
     required this.onAddPlaylist,
     required this.onRefreshFeed,
-    this.accent = const Color(0xFF3CE59B),
+    this.accent = const Color(0xFF8B8FE0),
   });
 
   @override
@@ -864,7 +866,8 @@ class _Info extends StatelessWidget {
                 // 「无损 / 320K」用的是服务端实际给出的档位，点一下直接换音质
                 _Tag(text: q, onTap: onQuality),
                 const SizedBox(width: 6),
-                // 品牌调音：点一下打开调音面板，标签跟随当前音效实时更新。
+                // 品牌调音：精简版下线（只保留原声）
+                if (Lite.soundEffectSheet)
                 ListenableBuilder(
                   listenable: SoundFx.instance,
                   builder: (context, _) {
@@ -936,8 +939,10 @@ class _Info extends StatelessWidget {
                       active: liked,
                       accent: const Color(0xFFFF5C6E),
                       onTap: onLike,
-                      // 长按收藏 = Apple Music 备用音源入口（带开关，默认关闭）
-                      onLongPress: () => showAppleSourceEntry(context),
+                      // Apple Music 备用音源入口：精简版下线
+                      onLongPress: Lite.appleMusic
+                          ? () => showAppleSourceEntry(context)
+                          : null,
                     )),
                     cell(_Act(
                       icon: Icons.thumb_down_off_alt_rounded,
@@ -1030,7 +1035,7 @@ class _Act extends StatefulWidget {
     this.active = false,
     this.compact = false,
     this.count,
-    this.accent = const Color(0xFF3CE59B),
+    this.accent = const Color(0xFF8B8FE0),
   });
 
   @override

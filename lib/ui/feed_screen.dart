@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/api.dart';
+import '../core/lite_flags.dart';
 import '../core/models.dart';
 import '../core/playlist_store.dart';
 import '../core/share.dart';
@@ -184,6 +185,11 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
         await sp.setBool(seededKey, true);
       } else {
         saved = sp.getString('bubble_mode');
+      }
+      // 精简版：历史保存的「推荐/纯净」模式已下线，强制回落到 Free。
+      if (saved == 'recommend' || saved == 'immersive') {
+        saved = 'free';
+        await sp.setString('bubble_mode', 'free');
       }
     } catch (_) {}
     if (!mounted) return;
@@ -498,7 +504,7 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
         onReloadFeed: _refreshFeedOnly,
         onSearch: () =>
             showSearchSheet(context, widget.player, widget.account, plugins: widget.plugins),
-        onDouyin: _listenDouyin,
+        onDouyin: Lite.douyin ? _listenDouyin : null,
         onDiscover: _openDiscover,
       ),
     ));
@@ -628,7 +634,7 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
           track: t,
           plugins: widget.plugins,
           onReloadFeed: _refreshFeedOnly,
-          onDouyin: _listenDouyin,
+          onDouyin: Lite.douyin ? _listenDouyin : null,
           onPlaylists: _openMyPlaylists,
           onMine: _openMine,
           onSearch: () => showSearchSheet(context, p, widget.account, plugins: widget.plugins),

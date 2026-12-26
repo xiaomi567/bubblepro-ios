@@ -22,8 +22,8 @@ class Api {
   static String get ua => Secrets.ua;
 
   /// 客户端版本（与 android/app/build.gradle.kts 保持一致）
-  static const int versionCode = 1127;
-  static const String versionName = '1.071';
+  static const int versionCode = 1132;
+  static const String versionName = '1.076';
 
   /// 汽水·万象 API Key（用户在音源插件里配置，持久化在 prefs）。
   /// 2026-11-28：没导入万象 Key 时，汽水播放一律拦死（不放行官方/CIT 通道）。
@@ -655,7 +655,7 @@ class Api {
     'mg' => 0xFFE23C50,   // 咪咕 红
     'wx' => 0xFF6C5CE7,   // 万象 紫
     'apple' => 0xFFAAAAAA,
-    _ => 0xFF3CE59B,
+    _ => 0xFF8B8FE0,
   };
 
   /// 多源搜索：qs 走汽水网关，其余走 /lx/search（QQ/酷狗/网易云）
@@ -2244,6 +2244,18 @@ class Api {
       }
     } catch (_) {}
     return fallback;
+  }
+
+  /// 只读网络真实账号态（不看本地缓存）：扫码页用它判断「抖音扫码是否立即生效」，
+  /// 避免旧设备缓存的登录态把「待扫码」误判成已登录。
+  static Future<QsAccount> accountLive() async {
+    final raw = await _get('/qsctl/account');
+    if (raw == null) return QsAccount.guest;
+    try {
+      final j = jsonDecode(raw);
+      if (j is Map) return QsAccount.fromJson(j.cast<String, dynamic>());
+    } catch (_) {}
+    return QsAccount.guest;
   }
 
   /// 我的歌单（汽水账号，按设备隔离）

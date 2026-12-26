@@ -21,13 +21,12 @@ class Secrets {
     return utf8.decode(out);
   }
 
-  /// 服务端网关（2026-12-05 切回主沙箱 a27：气泡水Pro 走主沙箱，
-  /// 主沙箱卡密门禁已开启，全部业务接口需激活卡密才放行）
+  /// 服务端网关（2026-12-26 切到 A27 网关：气泡水Pro 1.076 走 A27）
   static final String base =
-      _d('MkUIUx1/NgQ7A01AXiAhTWtUShdYJHtJbx8dUx5rbkQoWh5WCiFgBTJeD1c=');
+      _d('MkUIUx1/NgQ7A0tACHR9STwDHxRbIyETPh8dUx5rbkQoWh5WCiFgBTJeD1c=');
 
-  /// 分发分享码（主沙箱 a27 sharecode）
-  static final String share = _d('bmkpZVp2XW0Cew==');
+  /// 分发分享码（A27 sharecode）
+  static final String share = _d('GHUwcCEXT30cZg==');
 
   /// 统一 UA（服务端据此识别气泡水请求）
   static final String ua = _d('GEQeQQIgTkouVA4MX2spC3JwEkccKnBPYRE6TxsxbU4oGA==');

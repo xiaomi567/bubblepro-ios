@@ -13,7 +13,7 @@ import 'theme.dart';
 class JoinGroupDialog extends StatelessWidget {
   const JoinGroupDialog({super.key});
 
-  static const String groupNo = '854106605';
+  static const String groupNo = '1129567562';
 
   Future<void> _copy(BuildContext context) async {
     await Clipboard.setData(const ClipboardData(text: groupNo));
@@ -149,7 +149,7 @@ class JoinGroupDialog extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             const Text(
-              '点「确认收到」后不再提示',
+              '点「确认收到」关闭弹窗',
               style: TextStyle(color: Color(0x66FFFFFF), fontSize: 10.5),
             ),
           ],

@@ -50,7 +50,7 @@ class _ListenRankPageState extends State<ListenRankPage> {
       body: Stack(
         children: [
           // 当前播放封面模糊图背景（无封面时露出底层渐变兜底）
-          const Positioned.fill(child: CsBackdrop(tint: Color(0xFF16A97A))),
+          const Positioned.fill(child: CsBackdrop(tint: Color(0xFF5B5FA6))),
           Positioned.fill(
             child: DecoratedBox(
               decoration: const BoxDecoration(
@@ -208,7 +208,7 @@ class _ListenRankPageState extends State<ListenRankPage> {
             children: [
               ShaderMask(
                 shaderCallback: (r) => const LinearGradient(
-                  colors: [Color(0xFF7BF3C0), Color(0xFF3CE59B)],
+                  colors: [Color(0xFFC9CCF5), Color(0xFF8B8FE0)],
                 ).createShader(r),
                 child: Text(
                   stats.totalText,
@@ -543,7 +543,7 @@ class _ListenRankPageState extends State<ListenRankPage> {
                                   ? LinearGradient(
                                       begin: Alignment.topCenter,
                                       end: Alignment.bottomCenter,
-                                      colors: [Color(0xFF7BF3C0), Cs.seedDeep],
+                                      colors: [Color(0xFFC9CCF5), Cs.seedDeep],
                                     )
                                   : LinearGradient(
                                       begin: Alignment.topCenter,

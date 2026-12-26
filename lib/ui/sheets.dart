@@ -23,6 +23,7 @@ import '../player/music_player.dart';
 import '../plugin/apple_source.dart';
 import '../plugin/gd_apple_source.dart';
 import '../plugin/plugin_manager.dart';
+import '../core/lite_flags.dart';
 import 'venom_sheet.dart';
 import 'master_tuning_sheet.dart';
 import 'apple_tuning_sheet.dart';
@@ -396,7 +397,7 @@ class _QualitySheet extends StatefulWidget {
 }
 
 class _QualitySheetState extends State<_QualitySheet> {
-  Color _accent = const Color(0xFF12A86E);
+  Color _accent = const Color(0xFF5B5FA6);
 
   /// 汽水官方五档真实大小（字节），来自服务端 /lx/pcsizes。
   /// 没拿到时留空，档位卡回退到「· Spatial / · Studio」不带假体积。
@@ -1178,7 +1179,7 @@ class _LyricsSheet extends StatefulWidget {
 }
 
 class _LyricsSheetState extends State<_LyricsSheet> {
-  Color _accent = const Color(0xFF3CE59B);
+  Color _accent = const Color(0xFF8B8FE0);
 
   @override
   void initState() {
@@ -2280,7 +2281,7 @@ Future<void> showMoreSheet(
                                   onDouyin!();
                                 },
                               ),
-                            if (onGlobalRank != null)
+                            if (Lite.globalRank && onGlobalRank != null)
                               _sheetRow(
                                 icon: Icons.groups_rounded,
                                 title: '大家都在听',
@@ -2347,11 +2348,11 @@ Future<void> showMoreSheet(
                                 showLyricSizeSheet(context);
                               },
                             ),
-                            // 气泡水Pro音频输出（桌面歌词上方）：均衡器 + 响度增强 DSP 链
-                            _sheetRow(
+                            // 气泡水Pro音频输出：精简版下线
+                            if (Lite.audioOutput) _sheetRow(
                               icon: Icons.graphic_eq_rounded,
                               title: '音频输出',
-                              sub: '气泡水Pro音频输出 · 均衡器 / 响度 / 输出通路',
+                              sub: '气泡水音频输出 · 均衡器 / 响度 / 输出通路',
                               tint: const Color(0xFF7EE0C0),
                               onTap: () {
                                 Navigator.pop(context);
@@ -2363,8 +2364,8 @@ Future<void> showMoreSheet(
                                 );
                               },
                             ),
-                            // 苹果耳机调音：AirPods Pro 3 同款 + 蓝牙歌词开关
-                            _sheetRow(
+                            // 苹果耳机调音：精简版下线
+                            if (Lite.appleTuning) _sheetRow(
                               icon: Icons.headphones_rounded,
                               title: '苹果耳机调音',
                               sub: 'AirPods Pro 3 专属调音 · 蓝牙歌词同步车机',
@@ -2379,8 +2380,8 @@ Future<void> showMoreSheet(
                                 showAppleTuningSheet(context);
                               },
                             ),
-                            // 大师调音：OPPO Enco Air5 Pro 同款 DynAudio 五款 + BassWave
-                            _sheetRow(
+                            // 大师调音：精简版下线
+                            if (Lite.masterTuning) _sheetRow(
                               icon: Icons.tune_rounded,
                               title: '大师调音',
                               sub: '至臻原音 / 高清解析 / 纯享人声 / 澎湃低音 / 丹拿特调',
@@ -2393,8 +2394,8 @@ Future<void> showMoreSheet(
                                 showMasterTuningSheet(context);
                               },
                             ),
-                            // 蝰蛇音效与调音台：四维滑杆 + 音效网格 + 参量均衡
-                            _sheetRow(
+                            // 蝰蛇音效与调音台：精简版下线
+                            if (Lite.venom) _sheetRow(
                               icon: Icons.surround_sound_rounded,
                               title: '蝰蛇音效与调音台',
                               sub: '3D丽音 / 超重低音 / 全景声 · 参量均衡',
@@ -2463,7 +2464,7 @@ Future<void> showMoreSheet(
                                 );
                               },
                             ),
-                            _sheetRow(
+                            if (Lite.gapless) _sheetRow(
                               icon: Icons.bolt_rounded,
                               title: '无缝切歌',
                               sub: '下一首提前缓冲，切换不断音',
@@ -2495,7 +2496,7 @@ Future<void> showMoreSheet(
                             ),
                             _sheetRow(
                               icon: Icons.play_circle_outline_rounded,
-                              title: '打开气泡水Pro时自动播放',
+                              title: '打开气泡水时自动播放',
                               sub: '开启后，打开软件会接着上次歌曲自动播放；默认关闭，仅恢复界面不自动出声',
                               tint: const Color(0xFF8FD0FF),
                               chevron: false,
@@ -2530,7 +2531,7 @@ Future<void> showMoreSheet(
                             ),
                             // 备用音源入口：卡导入 + 扩展音源搜索 + 逐字歌词
                             // （界面文案不出现 ikun 字样，功能保留）
-                            _sheetRow(
+                            if (Lite.xingwen) _sheetRow(
                               icon: Icons.auto_awesome_rounded,
                               title: '星文音源',
                               sub: '卡导入 · 扩展音源搜索 · 逐字歌词',
@@ -3703,7 +3704,7 @@ Future<void> showPluginSheet(BuildContext context, PluginManager plugins) {
                     padding: const EdgeInsets.fromLTRB(16, 2, 16, 22),
                     children: [
                       _sectionLabel('音源'),
-                      const _AppleSourceCard(),
+                      if (Lite.appleMusic) const _AppleSourceCard(),
                       _WxPluginCard(
                         enabled: plugins.wxEnabled,
                         onToggle: (v) async {
@@ -3868,7 +3869,7 @@ class _WxPluginCardState extends State<_WxPluginCard> {
 
   @override
   Widget build(BuildContext context) {
-    const soda = Color(0xFF3CE59B);
+    const soda = Color(0xFF8B8FE0);
     final on = widget.enabled;
     final hasKey = _c.text.trim().isNotEmpty || Api.wxKey.isNotEmpty;
     return Container(
@@ -6364,11 +6365,15 @@ Future<void> showModeSheet(
   TabletLayout tabletLayout = TabletLayout.auto,
   ValueChanged<TabletLayout>? onPickTablet,
 }) {
-  final modes = [
-    ('recommend', '推荐模式', '封面在上 · 信息在下，左右滑动切歌', Icons.auto_awesome_rounded),
+  final modes = <(String, String, String, IconData)>[
+    if (Lite.recommendMode)
+      ('recommend', '推荐模式', '封面在上 · 信息在下，左右滑动切歌', Icons.auto_awesome_rounded),
     ('free', 'Free 模式', '封面取色铺满全屏 · 底部发现 / 我的，中间一键播放', Icons.blur_on_rounded),
-    ('immersive', '纯净模式', '全屏无干扰 · 只留封面与三键控制', Icons.nightlight_round),
-    ('drive', '驾驶模式', '超大字号与大按钮，行车时一眼可读', Icons.directions_car_rounded),
+    if (Lite.immersiveMode)
+      ('immersive', '纯净模式', '全屏无干扰 · 只留封面与三键控制', Icons.nightlight_round),
+    // 1.073：移除驾驶模式入口。
+    if (Lite.driveMode)
+      ('drive', '驾驶模式', '超大字号与大按钮，行车时一眼可读', Icons.directions_car_rounded),
   ];
   // 车机版式开关的局部高亮状态（不关闭面板即可实时切换）
   final carSel = ValueNotifier<CarLayout>(carLayout);
@@ -6858,12 +6863,12 @@ Future<void> showMineSheet(
                     _group([
                       _sheetRow(
                         icon: Icons.info_outline_rounded,
-                        title: '关于气泡水Pro',
+                        title: '关于气泡水',
                         sub: 'v1.0.0 · Flutter 版 · 汽水车机 SDK',
                         tint: const Color(0xFFB7C6BF),
                         onTap: () {
                           Clipboard.setData(
-                            const ClipboardData(text: '气泡水Pro v1.0.6 (Flutter)'),
+                            const ClipboardData(text: '气泡水 v1.0.6 (Flutter)'),
                           );
                           Navigator.pop(context);
                         },
@@ -6874,7 +6879,7 @@ Future<void> showMineSheet(
               ),
               const SizedBox(height: 14),
               Text(
-                '气泡水Pro · v1.0.6',
+                '气泡水 · v1.0.6',
                 style: TextStyle(
                   fontSize: 10,
                   letterSpacing: 0.4,
@@ -8150,7 +8155,7 @@ Future<void> showFreeLongPressMenu(
                 height: 1,
                 color: Colors.white.withValues(alpha: 0.06),
               ),
-              row(
+              if (Lite.appleMusic) row(
                 icon: Icons.music_note_rounded,
                 title: '用 Apple Music 播放这首',
                 sub: current == 'apple'

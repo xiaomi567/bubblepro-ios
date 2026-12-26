@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 
 import '../core/api.dart';
 import '../core/daily_copy.dart';
+import '../core/lite_flags.dart';
 import '../core/models.dart';
 import '../player/music_player.dart';
 import 'theme.dart';
@@ -118,10 +119,13 @@ class _SmartRecommendCardState extends State<SmartRecommendCard> {
           _sectionTitle('选个模式听歌吧', icon: Icons.tune_rounded),
           const SizedBox(height: 10),
           _modeRow(),
-          const SizedBox(height: 18),
-          _sectionTitle('按风格漫游', icon: Icons.auto_awesome_rounded),
-          const SizedBox(height: 10),
-          _styleGrid(),
+          // 1.073：移除「按风格漫游」整块（场景风格网格）。
+          if (Lite.styleRoam) ...[
+            const SizedBox(height: 18),
+            _sectionTitle('按风格漫游', icon: Icons.auto_awesome_rounded),
+            const SizedBox(height: 10),
+            _styleGrid(),
+          ],
         ],
       ),
     );
@@ -158,22 +162,45 @@ class _SmartRecommendCardState extends State<SmartRecommendCard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  '${DailyCopy.greeting()}，${who}',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
+                // 1.073：移除时段问候（早上好/中午好…），改为独立账号昵称栏。
+                if (Lite.greeting)
+                  Text(
+                    '${DailyCopy.greeting()}，${who}',
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  )
+                else
+                  Row(
+                    children: [
+                      const Icon(Icons.account_circle_rounded,
+                          color: Colors.white, size: 22),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          who,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  DailyCopy.greetingLine(),
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: Colors.white.withValues(alpha: 0.7),
+                if (Lite.greeting) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    DailyCopy.greetingLine(),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: Colors.white.withValues(alpha: 0.7),
+                    ),
                   ),
-                ),
+                ],
                 const SizedBox(height: 12),
                 Container(
                   padding:

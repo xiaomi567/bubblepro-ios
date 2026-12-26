@@ -55,7 +55,7 @@ class _LicenseScreenState extends State<LicenseScreen> {
     await Clipboard.setData(ClipboardData(text: License.deviceId));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('设备号已复制，发给卖家即可绑定/解绑')),
+      const SnackBar(content: Text('设备号已复制，发给管理(Q群：1129567562)即可绑定/解绑')),
     );
   }
 
@@ -87,7 +87,7 @@ class _LicenseScreenState extends State<LicenseScreen> {
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         gradient: const LinearGradient(
-                          colors: [Color(0xFF57F0B0), Color(0xFF12A86E)],
+                          colors: [Color(0xFFB8A9E8), Color(0xFF5B5FA6)],
                         ),
                         boxShadow: [
                           BoxShadow(
@@ -105,7 +105,7 @@ class _LicenseScreenState extends State<LicenseScreen> {
                     const Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('气泡水Pro',
+                        Text('气泡水',
                             style: TextStyle(
                                 fontSize: 21,
                                 fontWeight: FontWeight.w800,
@@ -266,7 +266,7 @@ class _LicenseScreenState extends State<LicenseScreen> {
                       ),
                       const SizedBox(height: 8),
                       const Text(
-                        '激活失败提示「已绑定其他设备」时，把上面的设备号发给卖家解绑后重试。',
+                        '激活失败提示「已绑定其他设备」时，把上面的设备号发给管理(Q群：1129567562)解绑后重试。',
                         style: TextStyle(
                             fontSize: 11.5, color: Bubble.textDim, height: 1.55),
                       ),
@@ -275,7 +275,7 @@ class _LicenseScreenState extends State<LicenseScreen> {
                 ),
                 const SizedBox(height: 18),
                 Text(
-                  '气泡水Pro ${Api.versionName}（${Api.versionCode}）',
+                  '气泡水 ${Api.versionName}（${Api.versionCode}）',
                   style: const TextStyle(fontSize: 11, color: Color(0x66FFFFFF)),
                 ),
               ],

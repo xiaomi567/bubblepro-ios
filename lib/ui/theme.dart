@@ -6,8 +6,8 @@ import 'cyshine.dart';
 /// 气泡水音乐 · 设计系统
 class Bubble {
   /// 品牌强调色（CyShineMusic UI 固定青绿）。
-  static const Color accent = Color(0xFF3CE59B);
-  static const Color accentDim = Color(0xFF1FBF80);
+  static const Color accent = Color(0xFF8B8FE0);
+  static const Color accentDim = Color(0xFF5B5FA6);
 
   /// 默认暖棕底（与播放页封面取色前的兜底一致）
   static const Color baseBg = Color(0xFF17100D);

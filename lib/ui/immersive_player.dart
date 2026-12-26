@@ -1261,7 +1261,7 @@ class _BareIcon extends StatelessWidget {
         child: Icon(
           icon,
           size: size * s,
-          color: color ?? (active ? const Color(0xFF3CE59B) : Colors.white),
+          color: color ?? (active ? const Color(0xFF8B8FE0) : Colors.white),
         ),
       ),
     );

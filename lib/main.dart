@@ -5,10 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/api.dart';
+import 'core/app_theme.dart';
 import 'core/device.dart';
 import 'core/history_store.dart';
 import 'core/ikun_key.dart';
 import 'core/license.dart';
+import '../core/lite_flags.dart';
 import 'core/listen_cache.dart';
 import 'core/listen_stats.dart';
 import 'core/playlist_store.dart';
@@ -38,8 +40,8 @@ Future<void> main() async {
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,
-    statusBarIconBrightness: Brightness.light,
-    statusBarBrightness: Brightness.dark,
+    statusBarIconBrightness: Brightness.dark,
+    statusBarBrightness: Brightness.light,
     systemNavigationBarColor: Colors.transparent,
     systemNavigationBarDividerColor: Colors.transparent,
     systemNavigationBarIconBrightness: Brightness.light,
@@ -56,6 +58,8 @@ Future<void> main() async {
   try {
     await SoundFx.instance.probe();
   } catch (_) {}
+  // 1.076：一次性强制迁移到浅紫灰毛玻璃主题。
+  await UiThemeService.instance.load();
   runApp(const BubbleApp());
 }
 
@@ -270,10 +274,12 @@ class _BubbleAppState extends State<BubbleApp> with WidgetsBindingObserver {
     unawaited(IkunKeyStore.instance.load());
     // 恢复用户上次在音效面板里选中的项（只影响按钮/面板显示与偏好持久化；
     // 本设备不支持原生音效引擎，不会触碰均衡器，见 sound_fx.dart 的说明）。
-    try {
-      await SoundFx.instance.restore();
-    } catch (e) {
-      debugPrint('音效恢复失败: $e');
+    if (Lite.soundEffectSheet) {
+      try {
+        await SoundFx.instance.restore();
+      } catch (e) {
+        debugPrint('音效恢复失败: $e');
+      }
     }
     try {
       await _plugins.load();
@@ -344,7 +350,7 @@ class _BubbleAppState extends State<BubbleApp> with WidgetsBindingObserver {
     if (mounted) {
       setState(() {
         _ready = true;
-        _licensed = License.activated;
+        _licensed = Lite.noLicense || License.activated;
       });
     }
     // 后面这些都不影响进入速度：账号、版本检查、公告
@@ -357,6 +363,12 @@ class _BubbleAppState extends State<BubbleApp> with WidgetsBindingObserver {
   /// 网络失败时沿用本地激活状态（离线也能进）；服务端明确说没绑定 / 到期 /
   /// 停用才清掉令牌回到激活页。
   Future<void> _verifyLicense() async {
+    // 精简版免卡密：直接放行，不进激活页、不做在线卡密门禁。
+    if (Lite.noLicense) {
+      License.activated = true;
+      if (mounted) setState(() => _licensed = true);
+      return;
+    }
     // 清数据后本地令牌会丢，但只要硬件号在，就交给 refresh 凭 hwid 向服务端
     // 找回授权（自动重签令牌），无需重新输卡密。两者都没有才退回激活页。
     if (License.token.isEmpty && Device.hwid.isEmpty) {
@@ -402,34 +414,22 @@ class _BubbleAppState extends State<BubbleApp> with WidgetsBindingObserver {
     } catch (_) {}
   }
 
-  /// 内测招募公告：每次启动最多检查一次。
-  /// 点「确认收到」写盘，之后不再弹；点「下次提醒」不写，下次启动再弹。
-  static const String _noticeKey = 'bubble_notice_group_854106605';
+  /// 内测招募公告：恢复为「每次进入软件都弹」，确保用户能看到内测群号。
   bool _noticeChecked = false;
 
   Future<void> _maybeShowNotice() async {
     if (_noticeChecked) return;
     _noticeChecked = true;
-    try {
-      final sp = await SharedPreferences.getInstance();
-      if (sp.getBool(_noticeKey) == true) return;
-    } catch (_) {}
     // 等主界面把首帧铺好再弹，避免压住启动过渡
     await Future<void>.delayed(const Duration(milliseconds: 700));
     if (!mounted) return;
     final ctx = appNavKey.currentContext;
     if (ctx == null || !ctx.mounted) return;
-    final ok = await showDialog<bool>(
+    await showDialog<bool>(
       context: ctx,
       barrierDismissible: false,
       builder: (_) => const JoinGroupDialog(),
     );
-    if (ok == true) {
-      try {
-        final sp = await SharedPreferences.getInstance();
-        await sp.setBool(_noticeKey, true);
-      } catch (_) {}
-    }
   }
 
   /// 版本检测：仅静默记录版本信息，不再弹窗（用户已要求取消在线更新弹窗）。
@@ -491,7 +491,26 @@ class _BubbleAppState extends State<BubbleApp> with WidgetsBindingObserver {
       // 卡密门禁在线校验保留：_boot() 里 License.activated 决定是否直达播放页；
       // 未激活进 LicenseScreen，校验通过后直达 FeedScreen（顶栏「模式选择」）。
       // 首次音源门禁（GateScreen）与版本停用拦截仍跳过；内测招募弹窗保留。
-      home: !_ready
+      // 版本停用拦截：服务端把本版本停用（minVersionCode 抬高）后，
+      // _pollDeprecated / Api.onDeprecated 会置 _deprecated=true，这里整屏拦截，
+      // 只剩「下载最新版本」一条路。此前该分支被误删，导致服务端明明下发了
+      // 停用信号，客户端却不拦截，表现为「版本没停」。
+      home: (_deprecated || (_update?.banned ?? false))
+          ? DeprecatedScreen(
+              info: _update ??
+                  const UpdateInfo(
+                    latestCode: 0,
+                    latestName: '',
+                    url: '',
+                    size: 0,
+                    md5: '',
+                    notes: '',
+                    minCode: 1,
+                    enabled: true,
+                  ),
+              onInstall: _forceUpdate,
+            )
+          : !_ready
           ? Scaffold(
               body: DecoratedBox(
                 decoration: const BoxDecoration(
@@ -501,13 +520,13 @@ class _BubbleAppState extends State<BubbleApp> with WidgetsBindingObserver {
                     colors: [
                       Color(0xFF1B5741),
                       Color(0xFF174A38),
-                      Color(0xFF123A2B),
+                      Color(0xFF2B2E42),
                     ],
                   ),
                 ),
                 child: Center(
                   child: CircularProgressIndicator(
-                    color: Color(0xFF3CE59B),
+                    color: Color(0xFF8B8FE0),
                     strokeWidth: 3,
                   ),
                 ),

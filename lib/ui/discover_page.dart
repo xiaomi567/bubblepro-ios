@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'mint_theme.dart';
 
 import '../core/api.dart';
 import '../core/models.dart';
@@ -113,19 +114,21 @@ class _DiscoverPageState extends State<DiscoverPage> {
     final playlists = _shownPlaylists;
     // 发现页左滑回主页：与主页「右滑进发现页」配对，方向相反才跟手。
     // 用速度阈值避免轻微斜滑/列表横向惯性误触；内部列表是垂直滚动，不冲突。
-    return GestureDetector(
+    return Theme(
+      data: mintTheme(Theme.of(context)),
+      child: GestureDetector(
       onHorizontalDragEnd: (d) {
         final v = d.primaryVelocity ?? 0;
         if (v < -350) Navigator.of(context).maybePop();
       },
       child: Scaffold(
-      backgroundColor: const Color(0xFF123A2B),
+      backgroundColor: Mint.scaffold,
       body: Stack(
         children: [
-          const CsGreenBackdrop(),
+          const MintBackdrop(),
           RefreshIndicator(
-            color: Cs.seed,
-            backgroundColor: Cs.sContainer,
+            color: Mint.ink,
+            backgroundColor: Mint.cardFill,
             onRefresh: _load,
             child: CustomScrollView(
               controller: _sc,
@@ -142,7 +145,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
                         width: 22,
                         height: 22,
                         child: CircularProgressIndicator(
-                            strokeWidth: 2.2, color: Cs.seed),
+                            strokeWidth: 2.2, color: Mint.ink),
                       ),
                     ),
                   )
@@ -155,6 +158,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
                       sub: _error!,
                       action: '重试',
                       onTap: _load,
+                      light: true,
                     ),
                   )
                 else if (_q.trim().isNotEmpty && boards.isEmpty && playlists.isEmpty)
@@ -164,6 +168,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
                       icon: Icons.search_off_rounded,
                       title: '「$_q」没有匹配',
                       sub: '换个关键词，或清空搜索看看全部内容',
+                      light: true,
                     ),
                   )
                 else ...[
@@ -177,6 +182,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
         ],
       ),
       ),
+      ),
     );
   }
 
@@ -187,7 +193,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
       elevation: 0,
       scrolledUnderElevation: 0,
       backgroundColor: _scrolled
-          ? const Color(0xFF16402F).withValues(alpha: 0.92)
+          ? Mint.appBarScrolled.withValues(alpha: 0.92)
           : Colors.transparent,
       surfaceTintColor: Colors.transparent,
       toolbarHeight: 64,
@@ -217,16 +223,16 @@ class _DiscoverPageState extends State<DiscoverPage> {
                       height: 1.05,
                       fontWeight: FontWeight.w800,
                       letterSpacing: -0.3,
-                      color: Cs.onSurface,
+                      color: Mint.ink,
                     ),
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    '汽水编辑部 · 每天换一批',
+                    '气泡水.懂你想听',
                     style: TextStyle(
                       fontSize: 11,
                       height: 1,
-                      color: Cs.onVariant.withValues(alpha: 0.9),
+                      color: Mint.inkSoft,
                     ),
                   ),
                 ],
@@ -262,6 +268,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
             '汽水排行榜',
             icon: Icons.insights_rounded,
             sub: '实时榜 · 每小时更新',
+            light: true,
           ),
         ),
       ),
@@ -306,6 +313,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
             '精选歌单',
             icon: Icons.auto_awesome_mosaic_rounded,
             sub: '按心情与场景挑好 · 点开即整单播放',
+            light: true,
           ),
         ),
       ),
@@ -343,11 +351,11 @@ class _CircleBtn extends StatelessWidget {
         width: 40,
         height: 40,
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.07),
+          color: Mint.cardFill,
           shape: BoxShape.circle,
-          border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+          border: Border.all(color: Mint.cardBorder),
         ),
-        child: Icon(icon, size: 19, color: Cs.onSurface),
+        child: Icon(icon, size: 19, color: Mint.ink),
       ),
     );
   }
@@ -365,21 +373,21 @@ class _SearchField extends StatelessWidget {
       margin: const EdgeInsets.only(left: 4, right: 4),
       padding: const EdgeInsets.symmetric(horizontal: 14),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.07),
+        color: Mint.cardFill,
         borderRadius: BorderRadius.circular(Cs.rPill),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+        border: Border.all(color: Mint.cardBorder),
       ),
       child: Row(
         children: [
-          const Icon(Icons.search_rounded, size: 18, color: Cs.onVariant),
+          const Icon(Icons.search_rounded, size: 18, color: Mint.inkSoft),
           const SizedBox(width: 8),
           Expanded(
             child: TextField(
               controller: ctrl,
               autofocus: true,
               onChanged: onChanged,
-              cursorColor: Cs.seed,
-              style: const TextStyle(color: Cs.onSurface, fontSize: 14),
+              cursorColor: Mint.ink,
+              style: const TextStyle(color: Mint.ink, fontSize: 14),
               decoration: const InputDecoration(
                 isDense: true,
                 border: InputBorder.none,
@@ -387,7 +395,7 @@ class _SearchField extends StatelessWidget {
                 focusedBorder: InputBorder.none,
                 filled: false,
                 hintText: '搜索榜单 / 歌单',
-                hintStyle: TextStyle(color: Cs.onVariant, fontSize: 14),
+                hintStyle: TextStyle(color: Mint.inkSoft, fontSize: 14),
               ),
             ),
           ),
@@ -408,8 +416,8 @@ class _BoardRow extends StatelessWidget {
       onTap: onTap,
       padding: const EdgeInsets.all(10),
       radius: 18,
-      fill: Cs.greenGlass,
-      border: Cs.greenGlassBorder,
+      fill: Mint.cardFill,
+      border: Mint.cardBorder,
       child: Row(
         children: [
           CsCover(url: board.cover, size: 52, radius: 14),
@@ -424,7 +432,7 @@ class _BoardRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: Cs.onSurface,
+                    color: Mint.ink,
                     fontSize: 14.5,
                     fontWeight: FontWeight.w700,
                   ),
@@ -432,13 +440,13 @@ class _BoardRow extends StatelessWidget {
                 const SizedBox(height: 4),
                 const Text(
                   '实时榜单 · 整榜播放',
-                  style: TextStyle(color: Cs.onVariant, fontSize: 11.5),
+                  style: TextStyle(color: Mint.inkSoft, fontSize: 11.5),
                 ),
               ],
             ),
           ),
           const Icon(Icons.chevron_right_rounded,
-              color: Cs.onVariant, size: 22),
+              color: Mint.inkSoft, size: 22),
         ],
       ),
     );
@@ -505,7 +513,7 @@ class _PlaylistTile extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                color: Cs.onSurface,
+                color: Mint.ink,
                 fontSize: 13.5,
                 height: 1.25,
                 fontWeight: FontWeight.w600,
@@ -520,7 +528,7 @@ class _PlaylistTile extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                  color: Cs.onVariant, fontSize: 11, height: 1.2),
+                  color: Mint.inkSoft, fontSize: 11, height: 1.2),
             ),
           ),
         ],

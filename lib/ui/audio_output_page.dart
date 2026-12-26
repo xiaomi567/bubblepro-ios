@@ -227,7 +227,7 @@ class _BubbleAudioOutputPageState extends State<BubbleAudioOutputPage> {
                       size: 18, color: Colors.white),
                   onPressed: () => Navigator.of(context).maybePop(),
                 ),
-                title: const Text('气泡水Pro音频输出',
+                title: const Text('气泡水音频输出',
                     style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
@@ -293,7 +293,7 @@ class _BubbleAudioOutputPageState extends State<BubbleAudioOutputPage> {
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
                   child: Text(
-                    '气泡水Pro音频输出为音频效果引擎：均衡器与响度增强由 HxCore 软件 DSP '
+                    '气泡水音频输出为音频效果引擎：均衡器与响度增强由 HxCore 软件 DSP '
                     '在解码后的 PCM 上实时处理，不依赖系统音效接口，所有机型通用；'
                     '输出通路与位深 / 采样率为偏好设置，切换后下一首生效。',
                     style: TextStyle(

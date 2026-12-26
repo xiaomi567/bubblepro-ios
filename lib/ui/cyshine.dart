@@ -24,29 +24,29 @@ class Cs {
   static const Color onVariant = Color(0xFFAEAEB2);
   static const Color outline = Color(0xFF3A3A3C);
 
-  /// 品牌强调色（CyShineMusic UI 固定青绿）。
-  static const Color seed = Color(0xFF3CE59B);
+  /// 品牌强调色（1.076 浅紫灰毛玻璃主题）。
+  static const Color seed = Color(0xFF8B8FE0);
   /// 深一档：用于深底点缀。
-  static const Color seedDeep = Color(0xFF16A97A);
+  static const Color seedDeep = Color(0xFF5B5FA6);
   /// 浅一档：用于浅字 / 浅描边。
-  static const Color seedSoft = Color(0xFF9CF3D0);
+  static const Color seedSoft = Color(0xFFC9CCF5);
 
   /// CsBackdrop 渐变最顶部的颜色（seed 混 sLowest）。
   /// 全屏弹层用它与状态栏那条的底色对齐：顶部状态栏区显示为一整块青绿色、
   /// 铺平延伸不留白（用户要求）。提高 seed 混合比例让青绿明显可见。
   static Color get backdropTop =>
-      Color.alphaBlend(seed.withValues(alpha: 0.30), sLowest);
+      Color.alphaBlend(seed.withValues(alpha: 0.26), sLowest);
 
   /// 深绿渐变背景色（1.06.8 新样式：发现 / 模式选择 / 我的页统一使用）。
   /// 顶部深绿 → 向下墨绿 → 近黑，干净无封面模糊（对齐设计稿图一/二/三）。
-  static const Color deepGreenTop = Color(0xFF17493A);
-  static const Color deepGreenMid = Color(0xFF0F2A21);
-  static const Color deepGreenBottom = Color(0xFF080D0A);
+  static const Color deepGreenTop = Color(0xFF292C42);
+  static const Color deepGreenMid = Color(0xFF1C1E30);
+  static const Color deepGreenBottom = Color(0xFF10121D);
 
   /// 青绿玻璃卡片色：发现页 / 我的页的卡片填充，叠在青绿背景上保持通页青绿，
   /// 不再用中性白玻璃冲淡绿饱和度。
-  static const Color greenGlass = Color(0x146BD8A8); // 青绿 ~8% 透明
-  static const Color greenGlassBorder = Color(0x1A7BE8C0);
+  static const Color greenGlass = Color(0x14969EE8); // 浅紫 ~8% 透明
+  static const Color greenGlassBorder = Color(0x1A8B8FE0);
 
   // ---- 圆角 ----
   static const double rCard = 20;
@@ -63,7 +63,7 @@ class Cs {
   static const LinearGradient brandGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF3CE59B), Color(0xFF2AC8E0)],
+    colors: [Color(0xFF8B8FE0), Color(0xFFB8A9E8)],
   );
 
   static LinearGradient heroGradient(Color c) {
@@ -100,7 +100,7 @@ class CsGreenBackdrop extends StatelessWidget {
           colors: [
             Color(0xFF1B5741), // 顶部：明显青绿
             Color(0xFF174A38), // 中段：青绿延续
-            Color(0xFF123A2B), // 底部：仍是青绿（不再趋近黑）
+            Color(0xFF2B2E42), // 底部：仍是青绿（不再趋近黑）
           ],
           stops: [0.0, 0.5, 1.0],
         ),
@@ -341,6 +341,7 @@ class CsSectionTitle extends StatelessWidget {
     this.sub,
     this.icon,
     this.trailing,
+    this.light = false,
   });
 
   final String title;
@@ -348,8 +349,15 @@ class CsSectionTitle extends StatelessWidget {
   final IconData? icon;
   final Widget? trailing;
 
+  /// 浅底页面（发现/我的）传 true：用深墨绿字/图标，避免白字看不清。
+  /// 默认 false，其它深色页面零影响。
+  final bool light;
+
   @override
   Widget build(BuildContext context) {
+    final ink = light ? const Color(0xFF2B2E42) : Cs.onSurface;
+    final inkSoft = light ? const Color(0xFF5A5E78) : Cs.onVariant;
+    final seed = light ? const Color(0xFF2B2E42) : Cs.seed;
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 22, 4, 12),
       child: Row(
@@ -359,10 +367,10 @@ class CsSectionTitle extends StatelessWidget {
               width: 30,
               height: 30,
               decoration: BoxDecoration(
-                color: Cs.seed.withValues(alpha: 0.14),
+                color: seed.withValues(alpha: 0.10),
                 borderRadius: BorderRadius.circular(9),
               ),
-              child: Icon(icon, size: 17, color: Cs.seed),
+              child: Icon(icon, size: 17, color: seed),
             ),
             const SizedBox(width: 10),
           ],
@@ -373,8 +381,8 @@ class CsSectionTitle extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
-                    color: Cs.onSurface,
+                  style: TextStyle(
+                    color: ink,
                     fontSize: 17,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.1,
@@ -384,8 +392,8 @@ class CsSectionTitle extends StatelessWidget {
                   const SizedBox(height: 3),
                   Text(
                     sub!,
-                    style: const TextStyle(
-                      color: Cs.onVariant,
+                    style: TextStyle(
+                      color: inkSoft,
                       fontSize: 11.5,
                       height: 1.2,
                     ),
@@ -480,6 +488,7 @@ class CsEmpty extends StatelessWidget {
     this.sub,
     this.action,
     this.onTap,
+    this.light = false,
   });
 
   final IconData icon;
@@ -488,8 +497,14 @@ class CsEmpty extends StatelessWidget {
   final String? action;
   final VoidCallback? onTap;
 
+  /// 浅底页面（发现/我的）传 true：用深墨绿字/图标，避免白字看不清。
+  final bool light;
+
   @override
   Widget build(BuildContext context) {
+    final ink = light ? const Color(0xFF2B2E42) : Cs.onSurface;
+    final inkSoft = light ? const Color(0xFF5A5E78) : Cs.onVariant;
+    final seed = light ? const Color(0xFF2B2E42) : Cs.seed;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
@@ -500,18 +515,23 @@ class CsEmpty extends StatelessWidget {
               width: 76,
               height: 76,
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.05),
+                color: light
+                    ? const Color(0x1400A06A)
+                    : Colors.white.withValues(alpha: 0.05),
                 shape: BoxShape.circle,
-                border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+                border: Border.all(
+                    color: light
+                        ? const Color(0x2200A06A)
+                        : Colors.white.withValues(alpha: 0.08)),
               ),
-              child: Icon(icon, size: 34, color: Cs.seed),
+              child: Icon(icon, size: 34, color: seed),
             ),
             const SizedBox(height: 18),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Cs.onSurface,
+              style: TextStyle(
+                color: ink,
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
               ),
@@ -521,13 +541,23 @@ class CsEmpty extends StatelessWidget {
               Text(
                 sub!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                    color: Cs.onVariant, fontSize: 12.5, height: 1.45),
+                style: TextStyle(
+                    color: inkSoft, fontSize: 12.5, height: 1.45),
               ),
             ],
             if (action != null) ...[
               const SizedBox(height: 20),
-              CsPill(text: action!, icon: Icons.refresh_rounded, onTap: onTap),
+              Container(
+                decoration: BoxDecoration(
+                  gradient: light
+                      ? const LinearGradient(
+                          colors: [Color(0xFF5B5FA6), Color(0xFF2B2E42)])
+                      : Cs.brandGradient,
+                  borderRadius: BorderRadius.circular(Cs.rPill),
+                ),
+                child: CsPill(text: action!, icon: Icons.refresh_rounded,
+                    onTap: onTap, filled: false),
+              ),
             ],
           ],
         ),
@@ -565,7 +595,7 @@ class CsSpotlight extends StatelessWidget {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             // 全青绿：去掉原来的近黑蓝 #101820，整卡保持青绿调。
-            colors: [Color(0xFF1E5742), Color(0xFF174535), Color(0xFF123A2B)],
+            colors: [Color(0xFF3A3E63), Color(0xFF2B2E42), Color(0xFF2B2E42)],
           ),
           border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
           boxShadow: [

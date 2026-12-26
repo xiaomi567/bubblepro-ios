@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
+import '../core/lite_flags.dart';
 import '../core/sound_fx.dart';
 import 'cyshine.dart';
 
@@ -32,6 +33,17 @@ class _SoundEffectSheetState extends State<_SoundEffectSheet> {
   void initState() {
     super.initState();
     _fx.addListener(_onChanged);
+    // 精简版仅保留白名单品牌：历史残留的其它音效归位到原声，
+    // 避免面板顶部出现列表里没有的「当前音效」。首帧后执行，避开 initState 期间 setState。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (!Lite.sfxBrandIndexes.contains(_fx.index) ||
+          _fx.venomEnabled ||
+          _fx.masterEnabled ||
+          _fx.appleEnabled) {
+        _fx.select(Lite.sfxBrandIndexes.first);
+      }
+    });
   }
 
   @override
@@ -310,6 +322,9 @@ class _SoundEffectSheetState extends State<_SoundEffectSheet> {
       );
 
   Widget _grid() {
+    // 精简版仅展示白名单品牌：原声直出 / 苹果调音 / JBL 调音。
+    // 网格序号是展示位，真实索引用 real 取，保证选中判断与切音都落到正确预设。
+    final indexes = Lite.sfxBrandIndexes;
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
@@ -319,14 +334,15 @@ class _SoundEffectSheetState extends State<_SoundEffectSheet> {
         crossAxisSpacing: 10,
         childAspectRatio: 1.18,
       ),
-      itemCount: kSfxTunings.length,
+      itemCount: indexes.length,
       itemBuilder: (_, i) {
-        final t = kSfxTunings[i];
-        final sel = i == _fx.index;
+        final real = indexes[i];
+        final t = kSfxTunings[real];
+        final sel = real == _fx.index;
         return _Card(
           tuning: t,
           selected: sel,
-          onTap: () => _fx.select(i),
+          onTap: () => _fx.select(real),
         );
       },
     );

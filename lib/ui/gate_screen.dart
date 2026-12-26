@@ -140,7 +140,7 @@ class _GateScreenState extends State<GateScreen> with SingleTickerProviderStateM
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       gradient: const LinearGradient(
-                        colors: [Color(0xFF57F0B0), Color(0xFF12A86E)],
+                        colors: [Color(0xFFB8A9E8), Color(0xFF5B5FA6)],
                       ),
                       boxShadow: [
                         BoxShadow(
@@ -158,7 +158,7 @@ class _GateScreenState extends State<GateScreen> with SingleTickerProviderStateM
                   const Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('气泡水Pro',
+                      Text('气泡水',
                           style: TextStyle(
                               fontSize: 20,
                               fontWeight: FontWeight.w800,
@@ -348,7 +348,7 @@ class _GateScreenState extends State<GateScreen> with SingleTickerProviderStateM
                     ),
                     child: Text(
                       ok
-                          ? '进入气泡水Pro'
+                          ? '进入气泡水'
                           : (list.isNotEmpty ? '至少启用一个插件后进入' : '导入成功后即可进入'),
                       style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                     ),

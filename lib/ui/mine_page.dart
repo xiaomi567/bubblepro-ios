@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'mint_theme.dart';
 import 'package:flutter/services.dart';
 
 import '../core/api.dart';
+import '../core/app_theme.dart';
+import '../core/lite_flags.dart';
 import '../core/media_notification.dart';
 import '../core/models.dart';
 import '../core/playlist_store.dart';
@@ -134,13 +137,15 @@ class _MinePageState extends State<MinePage> {
 
     // 我的页右滑回主页：与主页「左滑进我的」配对，方向相反才跟手。
     // 速度阈值避免列表横向惯性误触；内部列表为垂直滚动，不冲突。
-    return GestureDetector(
+    return Theme(
+      data: mintTheme(Theme.of(context)),
+      child: GestureDetector(
       onHorizontalDragEnd: (d) {
         final v = d.primaryVelocity ?? 0;
         if (v > 350) Navigator.of(context).maybePop();
       },
       child: Scaffold(
-      backgroundColor: const Color(0xFF123A2B),
+      backgroundColor: Mint.scaffold,
       extendBodyBehindAppBar: true,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
@@ -161,10 +166,10 @@ class _MinePageState extends State<MinePage> {
       ),
       body: Stack(
         children: [
-          const Positioned.fill(child: CsGreenBackdrop()),
+          const Positioned.fill(child: MintBackdrop()),
           RefreshIndicator(
-            color: Cs.seed,
-            backgroundColor: Cs.sContainer,
+            color: Mint.ink,
+            backgroundColor: Mint.cardFill,
             onRefresh: _load,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(
@@ -175,7 +180,6 @@ class _MinePageState extends State<MinePage> {
                   120 + MediaQuery.of(context).padding.bottom),
               children: [
                 _hero(liked.length, _cloud.length, local.length),
-                const SizedBox(height: 16),
                 _section(
                   title: '我的歌单',
                   sub: '汽水 ${_cloud.length} · 本机 ${local.length}',
@@ -193,17 +197,32 @@ class _MinePageState extends State<MinePage> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 14),
-                // 原「三个点」菜单里的导航/工具入口统一收进这里，避免两处重复
-                _section(
+                _iosGroupTitle('设置'),
+                _iosFoldGroup(
+                  icon: Icons.palette_rounded,
+                  title: '外观与音质',
+                  summary: '${UiThemeService.instance.label} · ${Quality.labelOf(widget.player.displayQuality)}',
+                  tint: const Color(0xFF3DDC97),
+                  children: [
+                    _row(Icons.high_quality_rounded, '音质',
+                        Quality.labelOf(widget.player.displayQuality),
+                        () => showQualitySheet(context, widget.player),
+                        tint: const Color(0xFFFFC46B)),
+                    _divider(),
+                    _row(Icons.color_lens_rounded, '界面切换',
+                        UiThemeService.instance.label,
+                        _openThemeSheet,
+                        tint: const Color(0xFFB18CFF)),
+                  ],
+                ),
+                _iosFoldGroup(
+                  icon: Icons.extension_rounded,
                   title: '工具与发现',
-                  child: Column(
-                    children: [
-                      _row(Icons.high_quality_rounded, '音质',
-                          Quality.labelOf(widget.player.displayQuality),
-                          () => showQualitySheet(context, widget.player),
-                          tint: const Color(0xFFFFC46B)),
-                      _divider(),
+                  summary: '${widget.plugins.plugins.length} 个插件',
+                  tint: const Color(0xFF7CB8FF),
+                  children: [
+                    // 1.073：移除蓝牙歌词设置行。
+                    if (Lite.bluetoothLyric) ...[
                       _switchRow(
                         Icons.bluetooth_audio_rounded,
                         '蓝牙歌词',
@@ -216,22 +235,23 @@ class _MinePageState extends State<MinePage> {
                         tint: const Color(0xFF0A84FF),
                       ),
                       _divider(),
-                      _row(Icons.extension_rounded, '音源插件',
-                          '${widget.plugins.plugins.length} 个已导入',
-                          () => showPluginSheet(context, widget.plugins),
-                          tint: const Color(0xFFB18CFF)),
-                      _divider(),
-                      _row(Icons.backup_rounded, '备份与还原',
-                          '导出歌单 / 设置，换机不丢',
-                          () => showBackupSheet(context),
-                          tint: const Color(0xFF9AA6A0)),
                     ],
-                  ),
+                    _row(Icons.extension_rounded, '音源插件',
+                        '${widget.plugins.plugins.length} 个已导入',
+                        () => showPluginSheet(context, widget.plugins),
+                        tint: const Color(0xFFB18CFF)),
+                    _divider(),
+                    _row(Icons.backup_rounded, '备份与还原',
+                        '导出歌单 / 设置，换机不丢',
+                        () => showBackupSheet(context),
+                        tint: const Color(0xFF9AA6A0)),
+                  ],
                 ),
               ],
             ),
           ),
         ],
+      ),
       ),
       ),
     );
@@ -261,8 +281,8 @@ class _MinePageState extends State<MinePage> {
     child: CsGlass(
       radius: 26,
       padding: const EdgeInsets.fromLTRB(18, 18, 16, 16),
-      fill: Cs.greenGlass,
-      border: Cs.seed.withValues(alpha: 0.28),
+      fill: Mint.cardFill,
+      border: Mint.cardBorder,
         child: Column(
           children: [
             Row(
@@ -285,7 +305,7 @@ class _MinePageState extends State<MinePage> {
                   child: Container(
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: const Color(0xFF14201A),
+                      color: const Color(0xFFE7E4F3),
                       image: hasAvatar
                           ? DecorationImage(
                               image: NetworkImage(_acc.avatar),
@@ -296,7 +316,7 @@ class _MinePageState extends State<MinePage> {
                         ? null
                         : Icon(Icons.person_rounded,
                             size: 28,
-                            color: Colors.white.withValues(alpha: 0.5)),
+                            color: Mint.inkSoft),
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -324,7 +344,7 @@ class _MinePageState extends State<MinePage> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                             fontSize: 11.5,
-                            color: Colors.white.withValues(alpha: 0.55)),
+                            color: Mint.inkSoft),
                       ),
                     ],
                   ),
@@ -334,17 +354,17 @@ class _MinePageState extends State<MinePage> {
                   height: 30,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: Colors.white.withValues(alpha: 0.08),
+                    color: Mint.cardFill,
                     border:
-                        Border.all(color: Colors.white.withValues(alpha: 0.1)),
+                        Border.all(color: Mint.cardBorder),
                   ),
                   child: Icon(Icons.chevron_right_rounded,
-                      size: 18, color: Colors.white.withValues(alpha: 0.7)),
+                      size: 18, color: Mint.inkSoft),
                 ),
               ],
             ),
             const SizedBox(height: 16),
-            Container(height: 0.6, color: Colors.white.withValues(alpha: 0.08)),
+            Container(height: 0.6, color: Mint.divider),
             const SizedBox(height: 14),
             Row(
               children: [
@@ -373,10 +393,10 @@ class _MinePageState extends State<MinePage> {
                       fontSize: 17,
                       height: 1.1,
                       fontWeight: FontWeight.w800,
-                      color: Colors.white)),
+                      color: Mint.ink)),
               const SizedBox(height: 4),
               Text(label,
-                  style: const TextStyle(fontSize: 10.5, color: Color(0x8CFFFFFF))),
+                  style: const TextStyle(fontSize: 10.5, color: Mint.inkSoft)),
             ],
           ),
         ),
@@ -385,130 +405,204 @@ class _MinePageState extends State<MinePage> {
   Widget _statDivider() => Container(
         width: 0.6,
         height: 24,
-        color: Colors.white.withValues(alpha: 0.08),
+        color: Mint.divider,
       );
 
+  /// iOS HIG 分组卡片：分组标题在卡片外，白色圆角 14 卡片，行间细分隔线
   Widget _section({
     required String title,
     String? sub,
     Widget? action,
     required Widget child,
   }) {
-    return CsGlass(
-      radius: 22,
-      fill: Cs.greenGlass,
-      border: Cs.greenGlassBorder,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 12, 10),
-            child: Row(
-              children: [
-                Text(title,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
+          child: Row(
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 13,
+                  height: 1.2,
+                  fontWeight: FontWeight.w500,
+                  color: Color(0xFF6E6E73),
+                ),
+              ),
+              if (sub != null) ...[
+                const SizedBox(width: 8),
+                Text(sub,
                     style: const TextStyle(
-                        fontSize: 14.5,
-                        height: 1.2,
-                        fontWeight: FontWeight.w700)),
-                if (sub != null) ...[
-                  const SizedBox(width: 8),
-                  Text(sub,
-                      style: const TextStyle(
-                          fontSize: 10.5, color: Color(0x73FFFFFF))),
-                ],
-                const Spacer(),
-                if (action != null) action,
+                        fontSize: 12, color: Color(0xFF8E8E93))),
               ],
-            ),
+              const Spacer(),
+              if (action != null) action,
+            ],
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-            child: child,
-          ),
-        ],
-      ),
+        ),
+        _iosCard(child: child),
+      ],
     );
   }
 
+  Widget _iosGroupTitle(String title) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 22, 16, 2),
+        child: Text(title,
+            style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF1C1C1E))),
+      );
 
-  Widget _row(IconData icon, String title, String sub, VoidCallback onTap,
-      {Color? tint}) {
-    final color = tint ?? const Color(0xFFB7C6BF);
+  /// iOS 圆角白卡片（inset grouped list）
+  Widget _iosCard({required Widget child}) => Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0x12000000),
+              blurRadius: 10,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: child,
+        ),
+      );
+
+  /// iOS 折叠分组：标题行即分组入口，展开后子行在同一张白卡片内
+  Widget _iosFoldGroup({
+    required IconData icon,
+    required String title,
+    required String summary,
+    required Color tint,
+    required List<Widget> children,
+  }) {
+    return _IosFoldTile(
+      icon: icon,
+      title: title,
+      summary: summary,
+      tint: tint,
+      children: children,
+    );
+  }
+
+  /// 把浅色调 tint 转为 iOS 实心图标饱和色（白图标保证可读性）
+  Color _iosTint(Color c) {
+    final hsl = HSLColor.fromColor(c);
+    return hsl
+        .withLightness((hsl.lightness * 0.62).clamp(0.36, 0.60))
+        .withSaturation((hsl.saturation * 1.25).clamp(0.55, 1.0))
+        .toColor();
+  }
+
+  Widget _iosIcon(IconData icon, Color tint) => Container(
+        width: 29,
+        height: 29,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: _iosTint(tint),
+          borderRadius: BorderRadius.circular(7),
+        ),
+        child: Icon(icon, size: 17, color: Colors.white),
+      );
+
+  /// 界面切换：1.076 固定浅紫灰毛玻璃，不再提供淡清薄荷色。
+  void _openThemeSheet() {
+    UiThemeService.instance.set(UiTheme.lavender);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('已切换：浅紫灰毛玻璃')),
+    );
+  }
+  /// iOS 分组列表行：实心彩色圆角图标 + 16px 标题 + 右侧浅灰副标题 + 箭头
+  Widget _row(
+    IconData icon,
+    String title,
+    String sub,
+    VoidCallback onTap, {
+    Color? tint,
+  }) {
     return InkWell(
-      borderRadius: BorderRadius.circular(14),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(6, 10, 6, 10),
+        padding: const EdgeInsets.fromLTRB(16, 11, 12, 11),
         child: Row(
           children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(11),
-                color: color.withValues(alpha: 0.14),
-                border: Border.all(color: color.withValues(alpha: 0.22)),
-              ),
-              child: Icon(icon, size: 17, color: color),
-            ),
+            _iosIcon(icon, tint ?? const Color(0xFF8CD6B4)),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(title,
-                  style: const TextStyle(
-                      fontSize: 14, height: 1.25, fontWeight: FontWeight.w600)),
+              child: Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 16,
+                  height: 1.2,
+                  fontWeight: FontWeight.w400,
+                  color: Color(0xFF1C1C1E),
+                ),
+              ),
             ),
             if (sub.isNotEmpty)
-              Text(sub,
-                  style: const TextStyle(fontSize: 11, color: Color(0x8CFFFFFF))),
-            const SizedBox(width: 2),
+              Flexible(
+                child: Text(sub,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 14, color: Color(0xFF8E8E93))),
+              ),
+            const SizedBox(width: 6),
             const Icon(Icons.chevron_right_rounded,
-                size: 17, color: Color(0x40FFFFFF)),
+                size: 20, color: Color(0xFFC7C7CC)),
           ],
         ),
       ),
     );
   }
 
-  /// 带开关的设置行（用于蓝牙歌词这类即时开关）。
-  Widget _switchRow(IconData icon, String title, String sub, bool value,
-      ValueChanged<bool> onChanged, {Color? tint}) {
-    final color = tint ?? const Color(0xFFB7C6BF);
+  /// iOS 分组列表开关行
+  Widget _switchRow(
+    IconData icon,
+    String title,
+    String sub,
+    bool value,
+    ValueChanged<bool> onChanged, {
+    Color? tint,
+  }) {
     return InkWell(
-      borderRadius: BorderRadius.circular(14),
       onTap: () => onChanged(!value),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
+        padding: const EdgeInsets.fromLTRB(16, 9, 12, 9),
         child: Row(
           children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(11),
-                color: color.withValues(alpha: 0.14),
-                border: Border.all(color: color.withValues(alpha: 0.22)),
-              ),
-              child: Icon(icon, size: 17, color: color),
-            ),
+            _iosIcon(icon, tint ?? const Color(0xFF8CD6B4)),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title,
-                      style: const TextStyle(
-                          fontSize: 14, height: 1.25, fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 2),
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      height: 1.2,
+                      color: Color(0xFF1C1C1E),
+                    ),
+                  ),
+                  const SizedBox(height: 3),
                   Text(sub,
                       style: const TextStyle(
-                          fontSize: 11, color: Color(0x8CFFFFFF))),
+                          fontSize: 12, color: Color(0xFF8E8E93))),
                 ],
               ),
             ),
             const SizedBox(width: 8),
             Switch.adaptive(
               value: value,
-              activeTrackColor: Cs.seed.withValues(alpha: 0.85),
+              activeTrackColor: const Color(0xFF34C759),
               onChanged: onChanged,
             ),
           ],
@@ -517,14 +611,153 @@ class _MinePageState extends State<MinePage> {
     );
   }
 
-  Widget _divider() => Divider(
-        height: 0.6,
-        thickness: 0.6,
-        indent: 52,
-        endIndent: 6,
-        color: Colors.white.withValues(alpha: 0.055),
-      );
+  /// iOS 分组行间细分隔线（从标题左边开始）
+  Widget _divider() => const Divider(
+        height: 0.5,
+        thickness: 0.5,
+        indent: 57,
+        endIndent: 0,
+        color: Color(0xFFE5E5EA),
+  );
+}
 
+/// iOS HIG 折叠分组：白卡片内首行可点开/收起，子行沿用同一卡片与分隔线
+class _IosFoldTile extends StatefulWidget {
+  final IconData icon;
+  final String title;
+  final String summary;
+  final Color tint;
+  final List<Widget> children;
+  const _IosFoldTile({
+    required this.icon,
+    required this.title,
+    required this.summary,
+    required this.tint,
+    required this.children,
+  });
 
+  @override
+  State<_IosFoldTile> createState() => _IosFoldTileState();
+}
 
+class _IosFoldTileState extends State<_IosFoldTile> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final hsl = HSLColor.fromColor(widget.tint);
+    final solid = hsl
+        .withLightness((hsl.lightness * 0.62).clamp(0.36, 0.60))
+        .withSaturation((hsl.saturation * 1.25).clamp(0.55, 1.0))
+        .toColor();
+    return Container(
+      margin: const EdgeInsets.only(top: 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0x12000000),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            InkWell(
+              onTap: () => setState(() => _open = !_open),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 11, 12, 11),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 29,
+                      height: 29,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: solid,
+                        borderRadius: BorderRadius.circular(7),
+                      ),
+                      child: Icon(widget.icon, size: 17, color: Colors.white),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        widget.title,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          height: 1.2,
+                          color: Color(0xFF1C1C1E),
+                        ),
+                      ),
+                    ),
+                    Flexible(
+                      child: Text(
+                        widget.summary,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.right,
+                        style: const TextStyle(
+                            fontSize: 13, color: Color(0xFF8E8E93)),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    AnimatedRotation(
+                      turns: _open ? 0.5 : 0.0,
+                      duration: const Duration(milliseconds: 200),
+                      child: const Icon(Icons.chevron_right_rounded,
+                          size: 20, color: Color(0xFFC7C7CC)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            ClipRect(
+              child: AnimatedSize(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOut,
+                alignment: Alignment.topCenter,
+                child: _open
+                    ? Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Divider(
+                              height: 0.5,
+                              thickness: 0.5,
+                              indent: 57,
+                              endIndent: 0,
+                              color: Color(0xFFE5E5EA)),
+                          ..._divided(widget.children),
+                        ],
+                      )
+                    : const SizedBox(width: double.infinity, height: 0),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _divided(List<Widget> rows) {
+    final out = <Widget>[];
+    for (var i = 0; i < rows.length; i++) {
+      out.add(rows[i]);
+      if (i != rows.length - 1) {
+        out.add(const Divider(
+            height: 0.5,
+            thickness: 0.5,
+            indent: 57,
+            endIndent: 0,
+            color: Color(0xFFE5E5EA)));
+      }
+    }
+    return out;
+  }
 }
