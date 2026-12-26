@@ -23,8 +23,13 @@ jobs:
       - name: 校验 Flutter 版本
         run: flutter --version
 
+      - name: 移除安卓专属依赖覆盖（iOS 构建专用）
+        run: python3 scripts/prep_ios_pubspec.py
+
       - name: 安装依赖
-        run: flutter pub get
+        run: |
+          rm -f pubspec.lock
+          flutter pub get
 
       - name: 规范化 Podfile（移除不存在的 RunnerTests target）
         run: python3 scripts/fix_podfile.py
